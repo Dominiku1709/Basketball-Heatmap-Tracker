@@ -29,7 +29,19 @@ trúc + luồng xử lý).
 
 ---
 
-## 1. Cài đặt môi trường
+## Getting Started
+
+### Yêu cầu
+
+- **Python 3.11** (dùng qua conda — xem bước 1).
+- **Node.js 18+ và npm** — chỉ cần nếu chạy web demo (UI dùng Vite 6).
+- **Không cần cài ffmpeg riêng** — `imageio-ffmpeg` trong `requirements.txt`
+  đã kèm ffmpeg có H.264 để ghi video output.
+- **GPU không bắt buộc** — Ultralytics tự dùng CUDA nếu máy có, không thì
+  chạy CPU (chậm hơn nhiều).
+- **2 file model weight** đã train — không có trong repo, xem bước 2.
+
+### 1. Cài đặt
 
 Dùng conda (khuyến nghị, tránh xung đột với các project Python khác trên
 máy — xem lý do cụ thể ở `DISCOVERY_REPORT.md`):
@@ -41,23 +53,65 @@ cd /d <đường-dẫn-tới-repo>
 pip install -r requirements.txt
 ```
 
-## 2. Cấu hình model weight
+`roboflow` trong `requirements.txt` chỉ dùng cho training, không cần để
+chạy pipeline.
 
-Model weight (`.pt`) **không nằm trong repo** (file lớn, xem `.gitignore`).
-Copy `.env.example` thành `.env` rồi trỏ đúng đường dẫn weight cục bộ của
-bạn:
+### 2. Model weights
+
+Pipeline cần 2 weight. File `.pt` bị `.gitignore` (file lớn) nên **không
+có trong repo**:
+
+| Model | Đường dẫn mặc định | Biến trong `.env` |
+|---|---|---|
+| Player detector (YOLOv8m) | `models/player_detector.pt` | `PLAYER_WEIGHT_PATH` |
+| Court keypoint (YOLOv8m-pose) | `models/court_keypoint_detector.pt` | `COURT_WEIGHT_PATH` |
+
+- Đặt 2 file đúng đường dẫn mặc định ở trên thì **không cần `.env`**.
+- Để weight ở chỗ khác: `copy .env.example .env` rồi sửa 2 đường dẫn.
+
+Lấy weight: liên hệ tác giả để lấy weight đã train sẵn, hoặc tự train lại
+(xem mục *Huấn luyện lại*; số liệu train thật ở `REPORT.md` mục 3).
+
+`--player_model yolov8n` và `--player_model rtdetr-l` cần thêm weight ở
+`training/ablation/<model>/weights/best.pt` — cũng không có trong repo.
+Mặc định (`yolov8m`) chỉ cần 2 weight ở bảng trên.
+
+### 3. Chạy
+
+```cmd
+conda activate basketball-ai
+python main.py input_videos/video_1.mp4
+```
+
+Video mẫu có sẵn trong `input_videos/`: `video_1`, `video_2`, `video_3`,
+`video_6`, `video_7` (`.mp4`). Tuỳ chọn:
+
+| Tham số | Mặc định | Ý nghĩa |
+|---|---|---|
+| `--player_model` | `yolov8m` | `yolov8m`, `yolov8n` hoặc `rtdetr-l` |
+| `--output_root` | `output` | Thư mục chứa các `run_N/` |
+| `--stub_path` | `stubs` | Thư mục cache |
+
+### 4. Kết quả
+
+Chạy xong, terminal in ra model đã dùng, run folder, đường dẫn video
+output và thư mục heatmap. Mỗi lần chạy tạo một folder mới (không ghi đè):
 
 ```
-PLAYER_WEIGHT_PATH="đường/dẫn/tới/player_detector/best.pt"
-COURT_WEIGHT_PATH="đường/dẫn/tới/court_keypoint/best.pt"
-MODEL_FORMAT="pt"   # hoặc "onnx" sau khi export (mục 5)
+output/run_N/
+├── video_1_output.mp4            video đã annotate (H.264, xem được trên browser)
+├── heatmaps/
+│   ├── players/player_<id>_heatmap.png   heatmap + ảnh crop từng cầu thủ
+│   └── teams/team_<id>_heatmap.png       heatmap từng đội
+└── run_info.json                 số frame, số cầu thủ, model, đường dẫn output
 ```
 
-Nếu chưa có weight: xem mục 3 (huấn luyện lại) hoặc liên hệ để lấy weight
-đã train sẵn (yolov8m player detector, yolov8m-pose court keypoint — số
-liệu train thật ở `REPORT.md` mục 3).
+Lần chạy đầu cho mỗi video chậm (detect + track toàn bộ); các lần sau tái
+dùng cache trong `stubs/<tên_video>/` nên nhanh hơn nhiều. Cache gắn với
+tên video và `--player_model`, **không** gắn với file weight — đổi weight
+thì xoá `stubs/<tên_video>/` để chạy detect lại.
 
-## 3. Huấn luyện lại (tuỳ chọn — pipeline đã có weight sẵn thì bỏ qua)
+## Huấn luyện lại (tuỳ chọn — pipeline đã có weight sẵn thì bỏ qua)
 
 Notebook mẫu (khung quy trình, cần điền API key Roboflow thật):
 - [`training/player_detection_train.ipynb`](training/player_detection_train.ipynb)
@@ -65,26 +119,11 @@ Notebook mẫu (khung quy trình, cần điền API key Roboflow thật):
 
 Huấn luyện thật của model đang dùng trong pipeline được chạy trên Kaggle
 (2× Tesla T4) — hyperparameter, log train theo epoch, kết quả mAP đầy đủ ở
-`REPORT.md` mục 3. Kết quả train (`results.csv`, `args.yaml`, confusion
-matrix, PR curve...) nằm ở `training/result/weight/player/` và
-`training/result/weight/pose/`.
+`REPORT.md` mục 3. File kết quả train (`results.csv`, `args.yaml`,
+confusion matrix, PR curve...) không có trong repo (`training/result/` bị
+`.gitignore`).
 
-## 4. Chạy pipeline (CLI)
-
-```cmd
-conda activate basketball-ai
-python main.py input_videos/video_1.mp4
-```
-
-Kết quả: mỗi lần chạy tạo 1 folder mới `output/run_N/` gồm video output đã
-annotate (H.264, xem được trên browser), heatmap PNG (per-player composite
-+ per-team) và `run_info.json` (thống kê + đường dẫn).
-
-Lần chạy đầu cho mỗi video sẽ chậm (phải detect+track toàn bộ); các lần
-sau tái dùng cache trong `stubs/<tên_video>/` nên nhanh hơn nhiều. Đổi
-video khác bằng cách đổi đường dẫn tham số.
-
-## 5. Export ONNX + đổi backend suy luận
+## Export ONNX + đổi backend suy luận
 
 ```cmd
 python scripts/export_onnx.py
@@ -98,7 +137,7 @@ export) — không cần sửa code. `benchmark_export.py` đo latency/FPS thậ
 PyTorch vs ONNXRuntime, kết quả lưu `output/benchmark_export.json` (số
 liệu thật đã có sẵn trong `REPORT.md` mục 7).
 
-## 6. Chạy web demo (backend + frontend)
+## Chạy web demo (backend + frontend)
 
 Mở 2 cửa sổ terminal riêng:
 
@@ -119,6 +158,9 @@ Mở trình duyệt vào `http://localhost:3000`, upload video, bấm "Process
 Video" — chạy pipeline thật qua API (`POST /analyze` → poll
 `GET /jobs/{id}`), hiển thị video/heatmap output thật (không phải số liệu
 giả). Swagger UI của backend: `http://127.0.0.1:8000/docs`.
+
+Mở đúng `http://localhost:3000` (không dùng `127.0.0.1:3000`) — CORS của
+backend chỉ cho phép origin này. UI không cần file `.env`.
 
 ---
 
