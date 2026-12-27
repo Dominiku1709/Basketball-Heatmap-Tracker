@@ -147,3 +147,10 @@ Tracker (BoT-SORT) vẫn còn fragment ID trong các pha chuyển động nhanh 
 camera pan đồng thời — đã thử 3 hướng cải thiện (buffer/threshold/ReID
 model thật), cải thiện ~10%, chưa giải quyết tận gốc. Chi tiết phân tích
 lỗi + bằng chứng trực quan (ảnh thật từng frame): `REPORT.md` mục 4–5.
+
+---
+
+## Acknowledgements
+
+- [HanaFEKI/AI_BasketBall_Analysis_v1](https://github.com/HanaFEKI/AI_BasketBall_Analysis_v1) — codebase gốc mà dự án này được adapt từ đó.
+- [Ultralytics](https://github.com/ultralytics/ultralytics) — YOLOv8, dùng cho phát hiện cầu thủ và court keypoint.
